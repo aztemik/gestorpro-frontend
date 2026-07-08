@@ -1,19 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../lib/axios';
-
-// Definimos la estructura real que nos envía el backend de NestJS
-interface Project {
-  id: string;
-  name: string;
-  description: string;
-  color: string;
-  priority: string;
-  images?: string | string[]; // 💡 Agregado para soportar el campo de imágenes de la API
-  user?: {
-    fullName: string;
-  };
-}
+import { getProjects } from '../../api/projects';
+import { Priority, type Project } from '../../types';
+import { PRIORITY_BADGE_CLASS, PRIORITY_LABEL } from '../../lib/labels';
 
 export default function DashboardView() {
   const [proyectos, setProyectos] = useState<Project[]>([]);
@@ -25,7 +14,7 @@ export default function DashboardView() {
     const obtenerProyectos = async () => {
       try {
         setLoading(true);
-        const { data } = await api.get('/projects');
+        const data = await getProjects();
         setProyectos(data);
       } catch (err) {
         console.error(err);
@@ -91,7 +80,7 @@ export default function DashboardView() {
           <div className="bg-white rounded-2xl shadow-md p-6">
             <p className="text-slate-500">⭐ Prioridad Alta</p>
             <h2 className="text-4xl font-black mt-2 text-red-500">
-              {proyectos.filter(p => p.priority === "HIGH" || p.priority === "ALTA").length}
+              {proyectos.filter(p => p.priority === Priority.HIGH).length}
             </h2>
           </div>
 
@@ -109,14 +98,9 @@ export default function DashboardView() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
           {proyectos.map((proyecto) => {
-            // 💡 LÓGICA DE IMÁGENES: Extrae la primera imagen si viene como arreglo, o el string directo
-            const imagenNombre = Array.isArray(proyecto.images) 
-              ? proyecto.images[0] 
-              : proyecto.images;
-
             // Construimos la URL apuntando a la carpeta static del backend
-            const urlImagen = imagenNombre 
-              ? `http://localhost:3000/static/${imagenNombre}`
+            const urlImagen = proyecto.image
+              ? `http://localhost:3000/static/${proyecto.image}`
               : 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=600&q=80'; // Fallback estético si no hay imagen
 
             return (
@@ -146,8 +130,8 @@ export default function DashboardView() {
 
                   <div className="p-6">
                     <div className="flex justify-between items-center">
-                      <span className="bg-indigo-100 text-indigo-700 text-xs font-bold px-3 py-1 rounded-full uppercase">
-                        {proyecto.priority}
+                      <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase ${PRIORITY_BADGE_CLASS[proyecto.priority]}`}>
+                        {PRIORITY_LABEL[proyecto.priority]}
                       </span>
                       <span className="text-2xl">📁</span>
                     </div>

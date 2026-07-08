@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Outlet, Link, useNavigate } from 'react-router-dom';
-import api from '../lib/axios';
+import api from '../api/client';
 
 interface UserProfile {
   fullName: string;
@@ -93,15 +93,20 @@ export default function ProjectLayout() {
               </div>
 
               {/* Botón rápido de cerrar sesión */}
-              <button 
+              <button
                 onClick={() => {
                   localStorage.removeItem('AUTH_TOKEN');
                   navigate('/login');
                 }}
-                className="text-xs text-slate-500 hover:text-rose-400 ml-2 transition-colors"
+                className="flex items-center gap-1.5 rounded-md py-1.5 px-2.5 ml-2 text-xs font-medium text-slate-400 hover:bg-rose-500/10 hover:text-rose-400 transition-colors cursor-pointer"
                 title="Cerrar sesión"
               >
-                🚪
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span className="hidden sm:inline">Salir</span>
               </button>
             </div>
           </div>

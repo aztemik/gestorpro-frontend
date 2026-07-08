@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../lib/axios';
+import api from '../../api/client';
 
 export default function LoginView() {
   const [email, setEmail] = useState<string>('');

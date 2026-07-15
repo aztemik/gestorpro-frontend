@@ -59,6 +59,7 @@ export interface CreateProjectPayload {
   startDate?: string;
   endDate?: string;
   assignedTime?: number;
+  image?: string;
   tagIds?: string[];
 }
 

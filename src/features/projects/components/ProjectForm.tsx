@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { uploadProjectImage } from '../../../api/files';
 import { getTags } from '../../../api/tags';
 import Button from '../../../components/ui/Button';
 import TagPicker from '../../../components/ui/TagPicker';
 import { PRIORITY_LABEL, STATUS_LABEL } from '../../../lib/labels';
+import { resolveProjectImageUrl } from '../../../lib/media';
 import { Priority, Status, type CreateProjectPayload, type Tag } from '../../../types';
 
 export const PROJECT_COLOR_SWATCHES = ['#4f46e5', '#ef4444', '#3b82f6', '#10b981', '#8b5cf6', '#f59e0b', '#6b7280', '#ec4899'];
@@ -17,6 +19,7 @@ export interface ProjectFormValues {
   startDate: string;
   endDate: string;
   assignedTime: string;
+  image: string;
   tagIds: string[];
 }
 
@@ -30,6 +33,7 @@ export const DEFAULT_PROJECT_FORM_VALUES: ProjectFormValues = {
   startDate: '',
   endDate: '',
   assignedTime: '',
+  image: '',
   tagIds: [],
 };
 
@@ -55,6 +59,9 @@ export default function ProjectForm({
   const [tagsLoading, setTagsLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState('');
+  const [imageLoadFailed, setImageLoadFailed] = useState(false);
 
   useEffect(() => {
     getTags()
@@ -76,6 +83,24 @@ export default function ProjectForm({
     update('tagIds', values.tagIds.includes(id) ? values.tagIds.filter((t) => t !== id) : [...values.tagIds, id]);
   };
 
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // permite volver a elegir el mismo archivo después
+    if (!file) return;
+
+    setImageError('');
+    setImageLoadFailed(false);
+    setUploadingImage(true);
+    try {
+      const { secureUrl } = await uploadProjectImage(file);
+      update('image', secureUrl);
+    } catch (err: any) {
+      setImageError(err.response?.data?.message || 'No se pudo subir la imagen.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!values.name.trim()) return setError('El nombre del proyecto es obligatorio.');
@@ -93,6 +118,7 @@ export default function ProjectForm({
         startDate: values.startDate || undefined,
         endDate: values.endDate || undefined,
         assignedTime: values.assignedTime ? Number(values.assignedTime) : undefined,
+        image: values.image || undefined,
         tagIds: values.tagIds.length ? values.tagIds : undefined,
       });
     } catch (err: any) {
@@ -153,6 +179,50 @@ export default function ProjectForm({
             title="Color personalizado"
           />
         </div>
+      </div>
+
+      <div>
+        <label className="block text-xs font-bold text-slate-700 uppercase mb-2">Imagen de portada</label>
+        <div className="flex items-center gap-4">
+          {values.image && !imageLoadFailed ? (
+            <img
+              src={resolveProjectImageUrl(values.image) ?? undefined}
+              alt="Portada del proyecto"
+              onError={() => setImageLoadFailed(true)}
+              className="h-16 w-24 object-cover rounded-lg border border-slate-200"
+            />
+          ) : (
+            <div className="h-16 w-24 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-slate-300 text-2xl">
+              🖼️
+            </div>
+          )}
+
+          <div className="flex flex-col gap-1">
+            <label className="cursor-pointer text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+              {uploadingImage ? 'Subiendo...' : values.image ? 'Cambiar imagen' : 'Subir imagen'}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                disabled={uploadingImage}
+                className="hidden"
+              />
+            </label>
+            {values.image && (
+              <button
+                type="button"
+                onClick={() => {
+                  update('image', '');
+                  setImageLoadFailed(false);
+                }}
+                className="text-xs text-slate-400 hover:text-rose-600 text-left"
+              >
+                Quitar imagen
+              </button>
+            )}
+          </div>
+        </div>
+        {imageError && <p className="text-xs text-rose-600 mt-1.5">{imageError}</p>}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import api from '../../api/client';
+import { Link, useNavigate } from 'react-router-dom';
+import { login } from '../../api/auth';
 
 export default function LoginView() {
   const [email, setEmail] = useState<string>('');
@@ -15,9 +15,9 @@ export default function LoginView() {
     setLoading(true);
 
     try {
-      const { data } = await api.post('/auth/login', { email, password });
+      const data = await login({ email, password });
       localStorage.setItem('AUTH_TOKEN', data.token);
-      navigate('/'); 
+      navigate('/');
     } catch (err: any) {
       const mensajeError = err.response?.data?.message || 'Credenciales incorrectas o error de conexión';
       setError(mensajeError);
@@ -74,6 +74,13 @@ export default function LoginView() {
               {loading ? 'Cargando...' : 'Entrar al Sistema'}
             </button>
           </form>
+
+          <p className="mt-6 text-center text-sm text-slate-400">
+            ¿No tienes cuenta?{' '}
+            <Link to="/register" className="font-semibold text-indigo-400 hover:text-indigo-300">
+              Regístrate
+            </Link>
+          </p>
         </div>
       </div>
     </div>

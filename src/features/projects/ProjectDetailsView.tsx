@@ -1,15 +1,24 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { deleteProject, getProject, updateProject } from '../../api/projects';
-import { deleteTask, getTasksByProject } from '../../api/tasks';
+import { deleteTask, getTasksByProject, updateTask } from '../../api/tasks';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import Modal from '../../components/ui/Modal';
+import { PomodoroProvider, usePomodoro } from '../pomodoro/PomodoroContext';
 import { Status, type Project, type Task } from '../../types';
 import ProjectForm from './components/ProjectForm';
 import TaskCard from './components/TaskCard';
 import TaskFormModal from './components/TaskFormModal';
 
 export default function ProjectDetailsView() {
+  return (
+    <PomodoroProvider>
+      <ProjectDetailsViewInner />
+    </PomodoroProvider>
+  );
+}
+
+function ProjectDetailsViewInner() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
 
@@ -48,6 +57,47 @@ export default function ProjectDetailsView() {
   useEffect(() => {
     fetchData();
   }, [projectId]);
+
+  const { config, setConfig, clear } = usePomodoro();
+
+  // El Pomodoro se quita automáticamente cuando la tarea pasa a "completed".
+  useEffect(() => {
+    tasks.forEach((t) => {
+      if (t.status === Status.COMPLETED) clear(t.id);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks]);
+
+  const handleStartTask = async (task: Task) => {
+    try {
+      await updateTask(task.id, { status: Status.IN_PROGRESS });
+      fetchData();
+    } catch (error) {
+      console.error('Error al iniciar la tarea:', error);
+    }
+  };
+
+  // Drag & drop entre columnas del Kanban
+  const [dragOverStatus, setDragOverStatus] = useState<Status | null>(null);
+
+  const handleDrop = async (e: React.DragEvent<HTMLDivElement>, targetStatus: Status) => {
+    e.preventDefault();
+    setDragOverStatus(null);
+    const taskId = e.dataTransfer.getData('text/plain');
+    const task = tasks.find((t) => t.id === taskId);
+    if (!task || task.status === targetStatus) return;
+
+    const tareasPrevias = tasks;
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, status: targetStatus } : t)));
+
+    try {
+      await updateTask(taskId, { status: targetStatus });
+    } catch (error) {
+      console.error('Error al mover la tarea:', error);
+      setTasks(tareasPrevias);
+      alert('No se pudo mover la tarea.');
+    }
+  };
 
   const openCreateTask = () => {
     setEditingTask(null);
@@ -111,8 +161,30 @@ export default function ProjectDetailsView() {
   const tareasEnProgreso = tasks.filter((t) => t.status === Status.IN_PROGRESS);
   const tareasCompletadas = tasks.filter((t) => t.status === Status.COMPLETED);
 
-  const renderColumna = (titulo: string, dotClass: string, badgeClass: string, lista: Task[], vacio: string) => (
-    <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl flex flex-col gap-4 min-h-[300px]">
+  const renderColumna = (
+    titulo: string,
+    dotClass: string,
+    badgeClass: string,
+    lista: Task[],
+    vacio: string,
+    status: Status
+  ) => (
+    <div
+      onDragEnter={(e) => {
+        e.preventDefault();
+        setDragOverStatus(status);
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          setDragOverStatus((prev) => (prev === status ? null : prev));
+        }
+      }}
+      onDrop={(e) => handleDrop(e, status)}
+      className={`border p-4 rounded-2xl flex flex-col gap-4 min-h-[300px] transition-colors ${
+        dragOverStatus === status ? 'bg-indigo-50 border-indigo-300' : 'bg-slate-50 border-slate-200'
+      }`}
+    >
       <div className="flex justify-between items-center px-1">
         <div className="flex items-center gap-2">
           <span className={`w-2.5 h-2.5 rounded-full ${dotClass}`} />
@@ -125,7 +197,13 @@ export default function ProjectDetailsView() {
           <p className="text-xs text-slate-400 text-center py-10 italic">{vacio}</p>
         ) : (
           lista.map((task) => (
-            <TaskCard key={task.id} task={task} onEdit={openEditTask} onDelete={setTaskToDelete} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              onEdit={openEditTask}
+              onDelete={setTaskToDelete}
+              onStart={handleStartTask}
+            />
           ))
         )}
       </div>
@@ -173,17 +251,40 @@ export default function ProjectDetailsView() {
       </div>
 
       {/* Tablero Kanban */}
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
         <h2 className="text-xl font-extrabold text-slate-800 tracking-tight">📋 Tablero de Trabajo (Kanban)</h2>
-        <span className="text-xs bg-slate-200 text-slate-700 px-3 py-1 rounded-full font-semibold">
-          {tasks.length} tareas en este proyecto
-        </span>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 text-xs text-slate-500 bg-white border border-slate-200 rounded-full px-3 py-1.5" title="Configuración del Pomodoro">
+            <span>⏱️</span>
+            <input
+              type="number"
+              min={1}
+              value={config.workMinutes}
+              onChange={(e) => setConfig({ ...config, workMinutes: Math.max(1, Number(e.target.value) || 1) })}
+              className="w-9 text-center bg-transparent focus:outline-none"
+              title="Minutos de trabajo"
+            />
+            <span>/</span>
+            <input
+              type="number"
+              min={1}
+              value={config.breakMinutes}
+              onChange={(e) => setConfig({ ...config, breakMinutes: Math.max(1, Number(e.target.value) || 1) })}
+              className="w-9 text-center bg-transparent focus:outline-none"
+              title="Minutos de descanso"
+            />
+            <span>min</span>
+          </div>
+          <span className="text-xs bg-slate-200 text-slate-700 px-3 py-1 rounded-full font-semibold">
+            {tasks.length} tareas en este proyecto
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {renderColumna('Por Hacer', 'bg-slate-400', 'bg-slate-200 text-slate-700', tareasPendientes, 'No hay tareas pendientes')}
-        {renderColumna('En Desarrollo', 'bg-indigo-500', 'bg-indigo-100 text-indigo-700', tareasEnProgreso, 'No hay tareas en progreso')}
-        {renderColumna('Terminado', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700', tareasCompletadas, 'No hay tareas terminadas')}
+        {renderColumna('Por Hacer', 'bg-slate-400', 'bg-slate-200 text-slate-700', tareasPendientes, 'No hay tareas pendientes', Status.PENDING)}
+        {renderColumna('En Desarrollo', 'bg-indigo-500', 'bg-indigo-100 text-indigo-700', tareasEnProgreso, 'No hay tareas en progreso', Status.IN_PROGRESS)}
+        {renderColumna('Terminado', 'bg-emerald-500', 'bg-emerald-100 text-emerald-700', tareasCompletadas, 'No hay tareas terminadas', Status.COMPLETED)}
       </div>
 
       {/* Crear / Editar Tarea */}
@@ -226,6 +327,7 @@ export default function ProjectDetailsView() {
               startDate: project.startDate?.slice(0, 10) ?? '',
               endDate: project.endDate?.slice(0, 10) ?? '',
               assignedTime: project.assignedTime ? String(project.assignedTime) : '',
+              image: project.image ?? '',
               tagIds: project.tags?.map((t) => t.id) ?? [],
             }}
             onSubmit={async (payload) => {

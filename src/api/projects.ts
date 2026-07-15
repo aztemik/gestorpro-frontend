@@ -1,8 +1,13 @@
 import api from './client';
 import type { CreateProjectPayload, Project } from '../types';
 
-export const getProjects = async (): Promise<Project[]> => {
-  const { data } = await api.get<Project[]>('/projects');
+export interface GetProjectsParams {
+  limit?: number;
+  offset?: number;
+}
+
+export const getProjects = async (params: GetProjectsParams = {}): Promise<Project[]> => {
+  const { data } = await api.get<Project[]>('/projects', { params });
   return data;
 };
 

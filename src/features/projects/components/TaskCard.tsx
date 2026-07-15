@@ -1,18 +1,34 @@
+import { useState } from 'react';
+import { usePomodoro } from '../../pomodoro/PomodoroContext';
+import PomodoroTimer from '../../pomodoro/PomodoroTimer';
 import { PRIORITY_BADGE_CLASS, PRIORITY_LABEL } from '../../../lib/labels';
-import { Priority, type Task } from '../../../types';
+import { Priority, Status, type Task } from '../../../types';
 
 interface TaskCardProps {
   task: Task;
   onEdit: (task: Task) => void;
   onDelete: (task: Task) => void;
+  onStart: (task: Task) => void;
 }
 
-export default function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
+export default function TaskCard({ task, onEdit, onDelete, onStart }: TaskCardProps) {
   const esAlta = task.priority === Priority.HIGH;
+  const { timers, start } = usePomodoro();
+  const tienePomodoroActivo = !!timers[task.id];
+  const [arrastrando, setArrastrando] = useState(false);
 
   return (
     <div
-      className="group relative bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between border-l-4 hover:shadow-md transition-shadow"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('text/plain', task.id);
+        e.dataTransfer.effectAllowed = 'move';
+        setArrastrando(true);
+      }}
+      onDragEnd={() => setArrastrando(false)}
+      className={`group relative bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between border-l-4 hover:shadow-md transition-shadow cursor-grab active:cursor-grabbing ${
+        arrastrando ? 'opacity-40' : ''
+      }`}
       style={{ borderLeftColor: esAlta ? '#ef4444' : '#3b82f6' }}
     >
       <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -51,6 +67,33 @@ export default function TaskCard({ task, onEdit, onDelete }: TaskCardProps) {
               </span>
             ))}
           </div>
+        )}
+
+        {task.status === Status.PENDING && (
+          <button
+            type="button"
+            onClick={() => {
+              start(task.id);
+              onStart(task);
+            }}
+            className="mt-3 w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 rounded-lg transition-colors"
+          >
+            ▶️ Iniciar
+          </button>
+        )}
+
+        {task.status === Status.IN_PROGRESS && (
+          tienePomodoroActivo ? (
+            <PomodoroTimer taskId={task.id} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => start(task.id)}
+              className="mt-3 w-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold py-2 rounded-lg transition-colors"
+            >
+              ▶️ Iniciar Pomodoro
+            </button>
+          )
         )}
       </div>
     </div>

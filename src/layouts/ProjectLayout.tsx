@@ -69,11 +69,15 @@ export default function ProjectLayout() {
 
           {/* Menú derecho */}
           <div className="flex items-center gap-6">
+            <Link to="/tags" className="text-sm font-semibold text-slate-400 hover:text-white transition-colors">
+              🏷️ Etiquetas
+            </Link>
+
             <button className="relative text-slate-400 hover:text-white transition-colors">
               <span className="text-xl">🔔</span>
               <span className="absolute top-0 right-0 block h-2 w-2 rounded-full bg-rose-500 ring-2 ring-slate-900" />
             </button>
-            
+
             <div className="flex items-center gap-3 border-l border-slate-800 pl-6">
               {/* 💡 Avatar Dinámico con Iniciales reales de la Base de Datos */}
               <div className="h-9 w-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center font-bold text-sm text-white shadow-sm uppercase">

@@ -3,19 +3,33 @@ import { Link } from 'react-router-dom';
 import { getProjects } from '../../api/projects';
 import { Priority, type Project } from '../../types';
 import { PRIORITY_BADGE_CLASS, PRIORITY_LABEL } from '../../lib/labels';
+import { resolveProjectImageUrl } from '../../lib/media';
+
+const PAGE_SIZE = 6;
+// Límite alto usado solo para las estadísticas globales del hero (total real, no de la página actual).
+const STATS_FETCH_LIMIT = 1000;
 
 export default function DashboardView() {
   const [proyectos, setProyectos] = useState<Project[]>([]);
+  const [todosLosProyectos, setTodosLosProyectos] = useState<Project[]>([]);
+  const [offset, setOffset] = useState<number>(0);
+  const [hasNext, setHasNext] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
+  const [changingPage, setChangingPage] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
 
   // 🔄 Petición para traer los datos reales del Backend cuando carga el componente
   useEffect(() => {
-    const obtenerProyectos = async () => {
+    const cargarInicial = async () => {
       try {
         setLoading(true);
-        const data = await getProjects();
-        setProyectos(data);
+        const [pagina, completos] = await Promise.all([
+          getProjects({ limit: PAGE_SIZE, offset: 0 }),
+          getProjects({ limit: STATS_FETCH_LIMIT, offset: 0 }),
+        ]);
+        setProyectos(pagina);
+        setHasNext(pagina.length === PAGE_SIZE);
+        setTodosLosProyectos(completos);
       } catch (err) {
         console.error(err);
         setError('No se pudieron cargar los proyectos de la API.');
@@ -23,8 +37,25 @@ export default function DashboardView() {
         setLoading(false);
       }
     };
-    obtenerProyectos();
+    cargarInicial();
   }, []);
+
+  const irAPagina = async (nuevoOffset: number) => {
+    setChangingPage(true);
+    try {
+      const data = await getProjects({ limit: PAGE_SIZE, offset: nuevoOffset });
+      setProyectos(data);
+      setOffset(nuevoOffset);
+      setHasNext(data.length === PAGE_SIZE);
+    } catch (err) {
+      console.error(err);
+      setError('No se pudo cambiar de página.');
+    } finally {
+      setChangingPage(false);
+    }
+  };
+
+  const paginaActual = Math.floor(offset / PAGE_SIZE) + 1;
 
   if (loading) {
     return (
@@ -73,21 +104,21 @@ export default function DashboardView() {
           <div className="bg-white rounded-2xl shadow-md p-6">
             <p className="text-slate-500">📁 Total de proyectos</p>
             <h2 className="text-4xl font-black mt-2">
-              {proyectos.length}
+              {todosLosProyectos.length}
             </h2>
           </div>
 
           <div className="bg-white rounded-2xl shadow-md p-6">
             <p className="text-slate-500">⭐ Prioridad Alta</p>
             <h2 className="text-4xl font-black mt-2 text-red-500">
-              {proyectos.filter(p => p.priority === Priority.HIGH).length}
+              {todosLosProyectos.filter(p => p.priority === Priority.HIGH).length}
             </h2>
           </div>
 
           <div className="bg-white rounded-2xl shadow-md p-6">
             <p className="text-slate-500">👤 Líderes</p>
             <h2 className="text-4xl font-black mt-2">
-              {new Set(proyectos.map(p => p.user?.fullName).filter(Boolean)).size}
+              {new Set(todosLosProyectos.map(p => p.user?.fullName).filter(Boolean)).size}
             </h2>
           </div>
         </div>
@@ -98,10 +129,9 @@ export default function DashboardView() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
           {proyectos.map((proyecto) => {
-            // Construimos la URL apuntando a la carpeta static del backend
-            const urlImagen = proyecto.image
-              ? `http://localhost:3000/static/${proyecto.image}`
-              : 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=600&q=80'; // Fallback estético si no hay imagen
+            const urlImagen =
+              resolveProjectImageUrl(proyecto.image) ??
+              'https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=600&q=80'; // Fallback estético si no hay imagen
 
             return (
               <div
@@ -166,6 +196,24 @@ export default function DashboardView() {
               </div>
             );
           })}
+        </div>
+
+        <div className="flex items-center justify-center gap-4 mt-10">
+          <button
+            onClick={() => irAPagina(Math.max(0, offset - PAGE_SIZE))}
+            disabled={offset === 0 || changingPage}
+            className="bg-white border border-slate-300 text-slate-700 font-bold px-5 py-2.5 rounded-xl shadow-sm hover:bg-slate-50 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            ← Anterior
+          </button>
+          <span className="text-sm font-semibold text-slate-500">Página {paginaActual}</span>
+          <button
+            onClick={() => irAPagina(offset + PAGE_SIZE)}
+            disabled={!hasNext || changingPage}
+            className="bg-white border border-slate-300 text-slate-700 font-bold px-5 py-2.5 rounded-xl shadow-sm hover:bg-slate-50 transition disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            Siguiente →
+          </button>
         </div>
 
       </div>
